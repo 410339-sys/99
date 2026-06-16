@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>霓虹戰神：極速貪吃蛇 (Neon Snake)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            background-color: #030712;
+        }
+        .pixel-font {
+            font-family: 'Press Start 2P', cursive;
+        }
+        .glow-text {
+            text-shadow: 0 0 10px rgba(59, 130, 246, 0.8), 0 0 20px rgba(59, 130, 246, 0.4);
+        }
+        .glow-border {
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.2);
+        }
+        /* 行動端虛擬方向鍵按下動畫 */
+        .btn-active:active {
+            transform: scale(0.92);
+            background-color: #4f46e5 !important;
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.8) !important;
+        }
+    </style>
+</head>
+<body class="text-white min-h-screen flex items-center justify-center p-2 sm:p-4 bg-radial from-slate-900 via-slate-950 to-black">
+
+    <div class="relative w-full max-w-5xl bg-slate-950/80 border-2 border-indigo-500/30 rounded-2xl shadow-[0_0_40px_rgba(99,102,241,0.15)] overflow-hidden flex flex-col md:flex-row glow-border">
+        
+        <!-- 左側：遊戲操作 & 狀態面板 -->
+        <div class="w-full md:w-80 border-b md:border-b-0 md:border-r border-indigo-500/20 bg-slate-950/90 p-4 sm:p-6 flex flex-col justify-between z-10">
+            <div>
+                <!-- 遊戲 LOGO -->
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-pink-500 flex items-center justify-center shadow-[0_0_15px_rgba(99,102,241,0.6)]">
+                        <i class="fa-solid fa-staff-snake text-lg animate-pulse"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-black tracking-wider bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">NEON SNAKE</h1>
+                        <p class="text-[9px] text-slate-500 tracking-widest pixel-font">CYBER GRID v2.0</p>
+                    </div>
+                </div>
+
+                <!-- 分數與進度卡片 -->
+                <div class="bg-slate-900/60 border border-indigo-500/20 rounded-xl p-4 space-y-4 mb-6">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-slate-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-gamepad text-indigo-400"></i> 當前得分
+                        </span>
+                        <span id="score-val" class="text-xl font-bold text-indigo-400 pixel-font">0</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-slate-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-trophy text-yellow-500"></i> 最高紀錄
+                        </span>
+                        <span id="high-score-val" class="text-xl font-bold text-yellow-400 pixel-font">0</span>
+                    </div>
+                    <div class="border-t border-slate-800 pt-3 flex justify-between items-center">
+                        <span class="text-xs text-slate-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-heart-pulse text-pink-500"></i> 蛇長度
+                        </span>
+                        <span id="length-val" class="text-sm font-bold text-pink-400">3</span>
+                    </div>
+                </div>
+
+                <!-- 狀態與道具指示器 -->
+                <div class="space-y-2 mb-6">
+                    <div id="shield-indicator" class="flex items-center justify-between px-3 py-2 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs opacity-40 transition-opacity">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-shield-halved text-sm animate-pulse"></i> 量子護盾 (防死一次)
+                        </span>
+                        <span id="shield-status" class="font-bold text-[10px] uppercase">未啟用</span>
+                    </div>
+                    <div id="slow-indicator" class="flex items-center justify-between px-3 py-2 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs opacity-40 transition-opacity">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-clock text-sm animate-spin-slow"></i> 時空減速
+                        </span>
+                        <span id="slow-status" class="font-bold text-[10px] uppercase">未啟用</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 控制說明 & 功能按鈕 -->
+            <div class="space-y-3">
+                <button id="btn-pause" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow-[0_4px_15px_rgba(99,102,241,0.3)] transition-all flex items-center justify-center gap-2 text-sm">
+                    <i class="fa-solid fa-pause"></i>
+                    <span>暫停遊戲 (Space)</span>
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-open-skins" class="py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 font-bold rounded-xl transition-all text-xs flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-paint-roller text-pink-500"></i> 霓彩外觀
+                    </button>
+                    <button id="btn-open-settings" class="py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 font-bold rounded-xl transition-all text-xs flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-gears text-cyan-400"></i> 設定
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側：遊戲主體 (畫布 + 覆蓋層 UI) -->
+        <div class="flex-1 bg-slate-950 relative flex flex-col items-center justify-center p-4">
+            
+            <!-- 遊戲畫布容器 -->
+            <div class="relative w-full aspect-square max-w-[500px] bg-slate-900 border-2 border-indigo-500/10 rounded-2xl overflow-hidden shadow-[inset_0_0_30px_rgba(0,0,0,0.8)]">
+                <!-- 遊戲 Canvas -->
+                <canvas id="snakeCanvas" width="500" height="500" class="absolute inset-0 w-full h-full block"></canvas>
+
+                <!-- 開始選單覆蓋層 -->
+                <div id="start-menu" class="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 z-20 transition-all duration-300 text-center">
+                    <div class="w-16 h-16 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl flex items-center justify-center mb-4 text-indigo-400 text-3xl shadow-[0_0_20px_rgba(99,102,241,0.3)]">
+                        <i class="fa-solid fa-gamepad"></i>
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-2 tracking-wider bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
+                        霓虹戰神：極速貪吃蛇
+                    </h2>
+                    <p class="text-slate-400 text-xs max-w-sm mb-6 leading-relaxed">
+                        在致命的未來網格中求生。收集量子核心、啟動時空減速，避開自身殘影與牆壁，創造最高紀錄！
+                    </p>
+                    <button id="btn-start" class="px-8 py-3.5 bg-gradient-to-r from-indigo-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-bold rounded-xl shadow-[0_0_20px_rgba(99,102,241,0.4)] transition-all transform hover:scale-105 active:scale-98 flex items-center gap-3">
+                        <span>啟動網格系統</span>
+                        <i class="fa-solid fa-play"></i>
+                    </button>
+                </div>
+
+                <!-- 遊戲結束覆蓋層 -->
+                <div id="gameover-menu" class="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 z-20 hidden transition-all duration-300 text-center animate-fade-in">
+                    <div class="w-16 h-16 bg-red-500/10 border border-red-500/30 rounded-2xl flex items-center justify-center mb-4 text-red-500 text-3xl animate-pulse">
+                        <i class="fa-solid fa-skull-crossbones"></i>
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-black text-red-500 tracking-wider uppercase mb-6">網格系統毀損</h2>
+                    
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 w-full max-w-xs mb-6 text-left space-y-2">
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-400">本次戰神得分</span>
+                            <span id="go-score" class="font-bold text-indigo-400 pixel-font">0</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-400">最高紀錄</span>
+                            <span id="go-highscore" class="font-bold text-yellow-400 pixel-font">0</span>
+                        </div>
+                    </div>
+
+                    <button id="btn-restart" class="px-8 py-3.5 bg-gradient-to-r from-indigo-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-bold rounded-xl shadow-[0_0_20px_rgba(99,102,241,0.4)] transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>重新啟動核心</span>
+                    </button>
+                </div>
+
+                <!-- 遊戲暫停覆蓋層 -->
+                <div id="pause-menu" class="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center p-6 z-20 hidden transition-all duration-300 text-center">
+                    <div class="w-16 h-16 bg-yellow-500/10 border border-yellow-500/30 rounded-2xl flex items-center justify-center mb-4 text-yellow-400 text-3xl">
+                        <i class="fa-solid fa-circle-pause"></i>
+                    </div>
+                    <h2 class="text-2xl font-black text-yellow-400 tracking-wider uppercase mb-4">系統安全暫停</h2>
+                    <p class="text-slate-400 text-xs mb-6">點擊下方按鈕或按下 [空白鍵] 恢復奔跑</p>
+                    <button id="btn-resume" class="px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-play"></i>
+                        <span>恢復連線</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 行動端虛擬方向盤 -->
+            <div class="mt-4 flex flex-col items-center gap-1 sm:hidden">
+                <!-- 上 -->
+                <button id="ctrl-up" class="btn-active w-14 h-14 bg-slate-800 text-slate-300 rounded-xl flex items-center justify-center text-xl border border-slate-700 shadow-md">
+                    <i class="fa-solid fa-chevron-up"></i>
+                </button>
+                <div class="flex gap-8">
+                    <!-- 左 -->
+                    <button id="ctrl-left" class="btn-active w-14 h-14 bg-slate-800 text-slate-300 rounded-xl flex items-center justify-center text-xl border border-slate-700 shadow-md">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <!-- 下 -->
+                    <button id="ctrl-down" class="btn-active w-14 h-14 bg-slate-800 text-slate-300 rounded-xl flex items-center justify-center text-xl border border-slate-700 shadow-md">
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </button>
+                    <!-- 右 -->
+                    <button id="ctrl-right" class="btn-active w-14 h-14 bg-slate-800 text-slate-300 rounded-xl flex items-center justify-center text-xl border border-slate-700 shadow-md">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 浮動面板：霓彩外觀選擇 -->
+    <div id="skins-panel" class="absolute inset-0 bg-slate-950/98 z-30 hidden transition-all duration-300 p-6 flex flex-col justify-between overflow-y-auto max-w-5xl mx-auto rounded-2xl border border-indigo-500/20">
+        <div>
+            <div class="flex justify-between items-center mb-6 border-b border-slate-800 pb-4">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-paint-roller text-pink-500 text-xl animate-bounce"></i>
+                    <h3 class="text-xl font-black">蛇身納米編譯器 (外觀)</h3>
+                </div>
+                <button id="btn-close-skins" class="w-8 h-8 rounded-full bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-all">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 外觀選擇卡片 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- 極光綠 -->
+                <div class="skin-card border-2 border-indigo-500 bg-slate-900/60 p-4 rounded-xl flex flex-col justify-between cursor-pointer hover:bg-slate-900" data-skin="green">
+                    <div>
+                        <div class="w-full h-12 bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-lg mb-3 flex items-center justify-center">
+                            <span class="text-xs font-bold text-slate-950">AURORA GREEN</span>
+                        </div>
+                        <h4 class="font-bold text-sm mb-1">極光綠 (預設)</h4>
+                        <p class="text-slate-400 text-xs">穩定傳輸的基礎綠色，經典網格首選。</p>
+                    </div>
+                    <button class="btn-apply-skin w-full mt-4 py-2 bg-indigo-600 text-white font-bold rounded-lg text-xs" data-skin="green">使用中</button>
+                </div>
+
+                <!-- 霓虹粉 -->
+                <div class="skin-card border-2 border-slate-800 bg-slate-900/60 p-4 rounded-xl flex flex-col justify-between cursor-pointer hover:bg-slate-900" data-skin="pink">
+                    <div>
+                        <div class="w-full h-12 bg-gradient-to-r from-pink-600 to-rose-400 rounded-lg mb-3 flex items-center justify-center">
+                            <span class="text-xs font-bold text-slate-950">NEON PINK</span>
+                        </div>
+                        <h4 class="font-bold text-sm mb-1">霓虹粉</h4>
+                        <p class="text-slate-400 text-xs">賽博龐克風格的絢麗色彩，具備動態霓虹拖尾感。</p>
+                    </div>
+                    <button class="btn-apply-skin w-full mt-4 py-2 bg-slate-800 text-slate-300 font-bold rounded-lg text-xs" data-skin="pink">應用外觀</button>
+                </div>
+
+                <!-- 閃電藍 -->
+                <div class="skin-card border-2 border-slate-800 bg-slate-900/60 p-4 rounded-xl flex flex-col justify-between cursor-pointer hover:bg-slate-900" data-skin="blue">
+                    <div>
+                        <div class="w-full h-12 bg-gradient-to-r from-cyan-600 to-blue-400 rounded-lg mb-3 flex items-center justify-center">
+                            <span class="text-xs font-bold text-slate-950">LIGHTNING BLUE</span>
+                        </div>
+                        <h4 class="font-bold text-sm mb-1">閃電藍</h4>
+                        <p class="text-slate-400 text-xs">超高頻率電光效果，在暗黑格線中極度耀眼。</p>
+                    </div>
+                    <button class="btn-apply-skin w-full mt-4 py-2 bg-slate-800 text-slate-300 font-bold rounded-lg text-xs" data-skin="blue">應用外觀</button>
+                </div>
+            </div>
+        </div>
+        <div class="mt-6 bg-indigo-500/10 border border-indigo-500/20 p-4 rounded-xl flex items-center gap-3">
+            <i class="fa-solid fa-circle-info text-indigo-400 text-lg"></i>
+            <p class="text-xs text-slate-400 leading-relaxed">
+                外觀不會改變蛇的碰撞範圍。更換外觀將立即在下一局（或目前局）生效！
+            </p>
+        </div>
+    </div>
+
+    <!-- 浮動面板：系統設定 -->
+    <div id="settings-panel" class="absolute inset-0 bg-slate-950/98 z-30 hidden transition-all duration-300 p-6 flex flex-col justify-between overflow-y-auto max-w-5xl mx-auto rounded-2xl border border-indigo-500/20">
+        <div>
+            <div class="flex justify-between items-center mb-6 border-b border-slate-800 pb-4">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-gears text-cyan-400 text-xl"></i>
+                    <h3 class="text-xl font-black">網格物理引擎設定</h3>
+                </div>
+                <button id="btn-close-settings" class="w-8 h-8 rounded-full bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-all">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 設定選項群 -->
+            <div class="space-y-6 max-w-md mx-auto">
+                <!-- 聲音設定 -->
+                <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-800">
+                    <div>
+                        <h4 class="font-bold text-sm">8-Bit 合成音效</h4>
+                        <p class="text-xs text-slate-400">開啟復古晶片合成音效</p>
+                    </div>
+                    <button id="btn-toggle-sound" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-volume-high"></i>
+                        <span>開啟</span>
+                    </button>
+                </div>
+
+                <!-- 難度設定 -->
+                <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-800">
+                    <div>
+                        <h4 class="font-bold text-sm">基礎運作速度 (難度)</h4>
+                        <p class="text-xs text-slate-400">調整蛇的初始運動速度</p>
+                    </div>
+                    <select id="select-difficulty" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none cursor-pointer">
+                        <option value="easy">新手練習 (慢)</option>
+                        <option value="normal" selected>正常極速 (一般)</option>
+                        <option value="hard">極限戰神 (超快)</option>
+                    </select>
+                </div>
+
+                <!-- 網格輔助線設定 -->
+                <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-800">
+                    <div>
+                        <h4 class="font-bold text-sm">顯示網格輔助線</h4>
+                        <p class="text-xs text-slate-400">在背景中渲染座標網格</p>
+                    </div>
+                    <button id="btn-toggle-grid" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-eye"></i>
+                        <span>顯示</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="mt-6 bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center justify-between">
+            <span class="text-xs text-slate-500">數據保存在本地儲存空間</span>
+            <button id="btn-reset-data" class="px-4 py-2 bg-red-600/20 hover:bg-red-600/30 border border-red-500/20 text-red-400 font-bold rounded-lg text-xs transition-all">
+                重置所有數據
+            </button>
+        </div>
+    </div>
+
+    <!-- 浮動小提示 Toast -->
+    <div id="toast-message" class="absolute bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 bg-indigo-600 text-white font-bold rounded-full text-xs shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none z-50 flex items-center gap-2">
+        <i class="fa-solid fa-bell"></i>
+        <span id="toast-text"></span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('snakeCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 音訊引擎設定 (Web Audio API)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let soundEnabled = true;
+
+        // 本地儲存與設定
+        let gameConfig = {
+            highscore: 0,
+            skin: 'green',
+            difficulty: 'normal',
+            showGrid: true
+        };
+
+        function loadConfig() {
+            const saved = localStorage.getItem('neon_snake_config_v2');
+            if (saved) {
+                try {
+                    gameConfig = { ...gameConfig, ...JSON.parse(saved) };
+                } catch(e) {
+                    console.error("無法載入存檔", e);
+                }
+            }
+            updateConfigUI();
+        }
+
+        function saveConfig() {
+            localStorage.setItem('neon_snake_config_v2', JSON.stringify(gameConfig));
+            updateConfigUI();
+        }
+
+        function playSynthSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'eat') {
+                    // 普通核心：經典向上嗶聲
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now); // A4
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.1); // A5
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'powerup') {
+                    // 吃到黃金/減速：雙音階向上滑動
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(261.63, now); // C4
+                    osc.frequency.setValueAtTime(329.63, now + 0.05); // E4
+                    osc.frequency.setValueAtTime(392.00, now + 0.1); // G4
+                    osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.2); // C6
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'crash') {
+                    // 死亡撞擊：低頻爆破
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.linearRampToValueAtTime(30, now + 0.35);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'shield-break') {
+                    // 護盾破裂：尖銳金屬破碎感
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.linearRampToValueAtTime(200, now + 0.2);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } else if (type === 'click') {
+                    // UI點擊：輕敲聲
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, now);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.05);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                }
+            } catch (err) {
+                console.warn("音訊播放受阻：", err);
+            }
+        }
+
+        const gridSize = 25; // 25x25 網格
+        const tileCount = canvas.width / gridSize; // 每格大小 20 像素
+
+        let snake = [];
+        let direction = { x: 1, y: 0 };
+        let nextDirection = { x: 1, y: 0 };
+        let foods = []; // 多個食物共存的可能性
+        let activePowerUp = null; // 護盾或減速
+        
+        let score = 0;
+        let isPlaying = false;
+        let isPaused = false;
+        let isGameOver = false;
+        let gameIntervalId = null;
+
+        // 道具運作時間
+        let shieldActive = false;
+        let slowActive = false;
+        let slowTimer = 0;
+
+        // 粒子特效陣列
+        let particles = [];
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.vx = (Math.random() - 0.5) * 4;
+                this.vy = (Math.random() - 0.5) * 4;
+                this.size = Math.random() * 3 + 1.5;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.04 + 0.02;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 5;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        class Food {
+            constructor(type = 'normal') {
+                this.type = type; // normal, golden, slow, shield
+                this.respawn();
+            }
+
+            respawn() {
+                // 隨機在網格上找空位，避免重合蛇身
+                let attempts = 0;
+                while (attempts < 200) {
+                    this.gridX = Math.floor(Math.random() * tileCount);
+                    this.gridY = Math.floor(Math.random() * tileCount);
+                    
+                    let onSnake = snake.some(segment => segment.x === this.gridX && segment.y === this.gridY);
+                    let onOtherFood = foods.some(f => f !== this && f.gridX === this.gridX && f.gridY === this.gridY);
+
+                    if (!onSnake && !onOtherFood) {
+                        break;
+                    }
+                    attempts++;
+                }
+
+                // 決定渲染顏色與特性
+                this.color = '#ef4444'; // 紅 (普通)
+                this.shadow = '#f87171';
+                this.label = '🍎';
+
+                if (this.type === 'golden') {
+                    this.color = '#eab308'; // 金 (雙倍積分)
+                    this.shadow = '#fde047';
+                    this.label = '🌟';
+                } else if (this.type === 'slow') {
+                    this.color = '#06b6d4'; // 藍 (減速)
+                    this.shadow = '#67e8f9';
+                    this.label = '💊';
+                } else if (this.type === 'shield') {
+                    this.color = '#a855f7'; // 紫 (護盾)
+                    this.shadow = '#c084fc';
+                    this.label = '🛡️';
+                }
+            }
+
+            draw() {
+                const x = this.gridX * gridSize;
+                const y = this.gridY * gridSize;
+                const center = gridSize / 2;
+
+                ctx.save();
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.shadow;
+                ctx.shadowBlur = 12;
+
+                // 繪製發光小圓球
+                ctx.beginPath();
+                ctx.arc(x + center, y + center, gridSize * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 繪製核心
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(x + center - 1, y + center - 1, gridSize * 0.15, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function resetGame() {
+            snake = [
+                { x: 10, y: 12 },
+                { x: 9, y: 12 },
+                { x: 8, y: 12 }
+            ];
+            direction = { x: 1, y: 0 };
+            nextDirection = { x: 1, y: 0 };
+            
+            score = 0;
+            isPlaying = true;
+            isPaused = false;
+            isGameOver = false;
+
+            shieldActive = false;
+            slowActive = false;
+            slowTimer = 0;
+
+            particles = [];
+            
+            // 初始化食物群
+            foods = [
+                new Food('normal'),
+                new Food('normal')
+            ];
+
+            // 有機率第三個為特殊核心
+            spawnSpecialFoodWithProbability();
+
+            document.getElementById('start-menu').classList.add('hidden');
+            document.getElementById('gameover-menu').classList.add('hidden');
+            document.getElementById('pause-menu').classList.add('hidden');
+
+            updateScoreUI();
+            playSynthSound('powerup');
+
+            // 啟動物理循環
+            if (gameIntervalId) clearInterval(gameIntervalId);
+            runGameTimer();
+        }
+
+        function spawnSpecialFoodWithProbability() {
+            const r = Math.random();
+            if (r < 0.25) {
+                foods.push(new Food('golden'));
+            } else if (r < 0.45) {
+                foods.push(new Food('slow'));
+            } else if (r < 0.60) {
+                foods.push(new Food('shield'));
+            }
+        }
+
+        // 依照設定與道具計算當前物理速度頻率
+        function runGameTimer() {
+            if (gameIntervalId) clearInterval(gameIntervalId);
+
+            let baseSpeed = 110; // normal
+            if (gameConfig.difficulty === 'easy') baseSpeed = 160;
+            if (gameConfig.difficulty === 'hard') baseSpeed = 70;
+
+            // 時空減速道具發動時，物理速度調慢
+            if (slowActive) {
+                baseSpeed = baseSpeed * 1.6;
+            }
+
+            gameIntervalId = setInterval(() => {
+                if (isPlaying && !isPaused && !isGameOver) {
+                    updatePhysics();
+                }
+            }, baseSpeed);
+        }
+
+        function updatePhysics() {
+            // 套用轉向
+            direction = nextDirection;
+
+            // 計算新蛇頭位置
+            const head = snake[0];
+            const newHead = {
+                x: head.x + direction.x,
+                y: head.y + direction.y
+            };
+
+            // 撞牆檢查
+            if (newHead.x < 0 || newHead.x >= tileCount || newHead.y < 0 || newHead.y >= tileCount) {
+                if (shieldActive) {
+                    triggerShieldBreak();
+                    return;
+                } else {
+                    handleGameOver();
+                    return;
+                }
+            }
+
+            // 撞身體檢查 (不包含最後一個正在收縮的尾部，除非長度正成長)
+            const crashBody = snake.slice(0, -1).some(segment => segment.x === newHead.x && segment.y === newHead.y);
+            if (crashBody) {
+                if (shieldActive) {
+                    triggerShieldBreak();
+                    return;
+                } else {
+                    handleGameOver();
+                    return;
+                }
+            }
+
+            // 加到蛇身最前
+            snake.unshift(newHead);
+
+            // 檢查是否吃到任何食物
+            let ateFood = false;
+            foods.forEach((food, index) => {
+                if (newHead.x === food.gridX && newHead.y === food.gridY) {
+                    // 觸發音效與加分
+                    let points = 10;
+                    if (food.type === 'normal') {
+                        playSynthSound('eat');
+                    } else if (food.type === 'golden') {
+                        points = 30;
+                        playSynthSound('powerup');
+                        showToast("獲得【黃金能量核心】+30積分！");
+                    } else if (food.type === 'slow') {
+                        playSynthSound('powerup');
+                        activateSlowMode();
+                    } else if (food.type === 'shield') {
+                        playSynthSound('powerup');
+                        activateShieldMode();
+                    }
+
+                    score += points;
+                    ateFood = true;
+
+                    // 在碰撞點產生霓虹爆炸粒子
+                    const px = food.gridX * gridSize + gridSize/2;
+                    const py = food.gridY * gridSize + gridSize/2;
+                    for(let i=0; i<12; i++) {
+                        particles.push(new Particle(px, py, food.color));
+                    }
+
+                    // 重新生成食物
+                    food.respawn();
+
+                    // 若被吃掉的是金幣/減速/護盾，且目前總食物量過多，直接拔掉不再生
+                    if (food.type !== 'normal' && foods.length > 2) {
+                        foods.splice(index, 1);
+                    }
+                }
+            });
+
+            if (!ateFood) {
+                // 沒有吃到，正常往前移（拋棄尾巴）
+                snake.pop();
+            } else {
+                // 吃到食物，有機率再度生成限時特殊核心
+                if (Math.random() < 0.3 && foods.length < 4) {
+                    const types = ['golden', 'slow', 'shield'];
+                    const randType = types[Math.floor(Math.random() * types.length)];
+                    foods.push(new Food(randType));
+                }
+            }
+
+            // 減速計時衰減
+            if (slowActive) {
+                slowTimer--;
+                if (slowTimer <= 0) {
+                    slowActive = false;
+                    document.getElementById('slow-indicator').classList.add('opacity-40');
+                    document.getElementById('slow-status').innerText = '未啟用';
+                    showToast("時空減速效果已結束");
+                    runGameTimer(); // 恢復原速
+                }
+            }
+
+            updateScoreUI();
+        }
+
+        // 護盾破碎免死機制
+        function triggerShieldBreak() {
+            shieldActive = false;
+            document.getElementById('shield-indicator').classList.add('opacity-40');
+            document.getElementById('shield-status').innerText = '未啟用';
+            
+            playSynthSound('shield-break');
+            showToast("⚠️ 護盾破裂！成功免除致命傷害一次！");
+
+            // 大量防護罩碎裂碎片
+            const hx = snake[0].x * gridSize + gridSize/2;
+            const hy = snake[0].y * gridSize + gridSize/2;
+            for(let i=0; i<25; i++) {
+                particles.push(new Particle(hx, hy, '#c084fc'));
+            }
+
+            // 稍微偏轉方向避免再次直接正面直行撞擊
+            if (direction.x !== 0) {
+                nextDirection = { x: 0, y: snake[0].y > tileCount/2 ? -1 : 1 };
+            } else {
+                nextDirection = { x: snake[0].x > tileCount/2 ? -1 : 1, y: 0 };
+            }
+        }
+
+        function activateSlowMode() {
+            slowActive = true;
+            slowTimer = 45; // 45 步時長
+            document.getElementById('slow-indicator').classList.remove('opacity-40');
+            document.getElementById('slow-status').innerText = '已啟動';
+            showToast("⚡ 時空減速啟動！動作頻率調慢");
+            runGameTimer(); // 重新整理計時
+        }
+
+        function activateShieldMode() {
+            shieldActive = true;
+            document.getElementById('shield-indicator').classList.remove('opacity-40');
+            document.getElementById('shield-status').innerText = '已啟動';
+            showToast("🛡️ 量子護盾啟動！免疫一次致命碰撞");
+        }
+
+        function handleGameOver() {
+            isPlaying = false;
+            isGameOver = true;
+            playSynthSound('crash');
+
+            // 震碎蛇頭的大爆炸
+            const head = snake[0];
+            if (head) {
+                const hx = head.x * gridSize + gridSize/2;
+                const hy = head.y * gridSize + gridSize/2;
+                for (let i = 0; i < 35; i++) {
+                    particles.push(new Particle(hx, hy, '#f43f5e'));
+                }
+            }
+
+            if (score > gameConfig.highscore) {
+                gameConfig.highscore = score;
+                saveConfig();
+            }
+
+            document.getElementById('go-score').innerText = score;
+            document.getElementById('go-highscore').innerText = gameConfig.highscore;
+            document.getElementById('gameover-menu').classList.remove('hidden');
+        }
+
+        function renderScene() {
+            // 1. 清空畫布 (暗黑科技質感藍底)
+            ctx.fillStyle = '#030712';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 2. 繪製科技網格線
+            if (gameConfig.showGrid) {
+                ctx.strokeStyle = 'rgba(99, 102, 241, 0.05)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i <= tileCount; i++) {
+                    // 直線
+                    ctx.beginPath();
+                    ctx.moveTo(i * gridSize, 0);
+                    ctx.lineTo(i * gridSize, canvas.height);
+                    ctx.stroke();
+
+                    // 橫線
+                    ctx.beginPath();
+                    ctx.moveTo(0, i * gridSize);
+                    ctx.lineTo(canvas.width, i * gridSize);
+                    ctx.stroke();
+                }
+            }
+
+            // 3. 繪製粒子特效
+            particles.forEach((p, index) => {
+                p.update();
+                p.draw();
+                if (p.alpha <= 0) particles.splice(index, 1);
+            });
+
+            // 4. 繪製食物與道具
+            foods.forEach(food => food.draw());
+
+            // 5. 繪製蛇本體 (動態漸層與霓虹發光)
+            if (snake.length > 0) {
+                // 決定色系樣式
+                let headColor = '#10b981';
+                let tailColorStart = '#047857';
+                let glowColor = '#34d399';
+
+                if (gameConfig.skin === 'pink') {
+                    headColor = '#f43f5e';
+                    tailColorStart = '#be123c';
+                    glowColor = '#fda4af';
+                } else if (gameConfig.skin === 'blue') {
+                    headColor = '#06b6d4';
+                    tailColorStart = '#0369a1';
+                    glowColor = '#67e8f9';
+                }
+
+                snake.forEach((segment, index) => {
+                    const x = segment.x * gridSize;
+                    const y = segment.y * gridSize;
+                    const center = gridSize / 2;
+
+                    ctx.save();
+                    
+                    if (index === 0) {
+                        // 蛇頭
+                        ctx.fillStyle = headColor;
+                        ctx.shadowColor = glowColor;
+                        ctx.shadowBlur = 15;
+                        ctx.beginPath();
+                        ctx.roundRect(x + 1, y + 1, gridSize - 2, gridSize - 2, 6);
+                        ctx.fill();
+
+                        // 眼睛 (依據方向微調眼睛位置)
+                        ctx.fillStyle = '#0f172a';
+                        let eyeX1, eyeY1, eyeX2, eyeY2;
+                        if (direction.x !== 0) {
+                            eyeX1 = x + center + (direction.x * 4) - 2;
+                            eyeY1 = y + 5;
+                            eyeX2 = x + center + (direction.x * 4) - 2;
+                            eyeY2 = y + gridSize - 9;
+                        } else {
+                            eyeX1 = x + 5;
+                            eyeY1 = y + center + (direction.y * 4) - 2;
+                            eyeX2 = x + gridSize - 9;
+                            eyeY2 = y + center + (direction.y * 4) - 2;
+                        }
+                        ctx.fillRect(eyeX1, eyeY1, 4, 4);
+                        ctx.fillRect(eyeX2, eyeY2, 4, 4);
+
+                    } else {
+                        // 蛇身漸層計算 (越往後顏色越暗)
+                        const ratio = index / snake.length;
+                        ctx.fillStyle = blendColors(headColor, tailColorStart, ratio);
+                        
+                        // 漸小身體段，製造動態尾巴尾端感
+                        const padding = 1 + (ratio * 4); 
+                        const size = gridSize - (padding * 2);
+
+                        ctx.beginPath();
+                        ctx.roundRect(x + padding, y + padding, size, size, 4);
+                        ctx.fill();
+                    }
+
+                    // 如果蛇身有護盾保護，在蛇頭外圈加載防護光圈
+                    if (index === 0 && shieldActive) {
+                        ctx.strokeStyle = '#c084fc';
+                        ctx.lineWidth = 2;
+                        ctx.shadowColor = '#c084fc';
+                        ctx.shadowBlur = 10;
+                        ctx.beginPath();
+                        ctx.arc(x + center, y + center, gridSize * 0.75, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+
+                    ctx.restore();
+                });
+            }
+
+            requestAnimationFrame(renderScene);
+        }
+
+        // 輔助顏色調和程式碼
+        function blendColors(color1, color2, percentage) {
+            const hex = x => ('0' + x.toString(16)).slice(-2);
+            const r1 = parseInt(color1.substring(1, 3), 16);
+            const g1 = parseInt(color1.substring(3, 5), 16);
+            const b1 = parseInt(color1.substring(5, 7), 16);
+
+            const r2 = parseInt(color2.substring(1, 3), 16);
+            const g2 = parseInt(color2.substring(3, 5), 16);
+            const b2 = parseInt(color2.substring(5, 7), 16);
+
+            const r = Math.round(r1 + (r2 - r1) * percentage);
+            const g = Math.round(g1 + (g2 - g1) * percentage);
+            const b = Math.round(b1 + (b2 - b1) * percentage);
+
+            return `#${hex(r)}${hex(g)}${hex(b)}`;
+        }
+
+        window.addEventListener('keydown', e => {
+            if (!isPlaying || isGameOver) return;
+
+            // 暫停鍵
+            if (e.key === ' ' || e.key === 'Spacebar') {
+                e.preventDefault();
+                togglePause();
+                return;
+            }
+
+            // 方向操控限制，不可直接迴轉
+            switch(e.key) {
+                case 'ArrowUp':
+                case 'w':
+                case 'W':
+                    if (direction.y === 0) nextDirection = { x: 0, y: -1 };
+                    break;
+                case 'ArrowDown':
+                case 's':
+                case 'S':
+                    if (direction.y === 0) nextDirection = { x: 0, y: 1 };
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                case 'A':
+                    if (direction.x === 0) nextDirection = { x: -1, y: 0 };
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                case 'D':
+                    if (direction.x === 0) nextDirection = { x: 1, y: 0 };
+                    break;
+            }
+        });
+
+        // 虛擬 D-Pad 按鈕綁定 (支援移動觸控/滑鼠)
+        const setupCtrlBtn = (id, targetDir) => {
+            const btn = document.getElementById(id);
+            const triggerHandler = (e) => {
+                e.preventDefault();
+                playSynthSound('click');
+                // 禁止迴轉
+                if (targetDir.x !== 0 && direction.x === 0) nextDirection = targetDir;
+                if (targetDir.y !== 0 && direction.y === 0) nextDirection = targetDir;
+            };
+            btn.addEventListener('touchstart', triggerHandler, { passive: false });
+            btn.addEventListener('mousedown', triggerHandler);
+        };
+
+        setupCtrlBtn('ctrl-up', { x: 0, y: -1 });
+        setupCtrlBtn('ctrl-down', { x: 0, y: 1 });
+        setupCtrlBtn('ctrl-left', { x: -1, y: 0 });
+        setupCtrlBtn('ctrl-right', { x: 1, y: 0 });
+
+        // 手勢滑動控制
+        let touchStartX = 0;
+        let touchStartY = 0;
+        canvas.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', e => {
+            const dx = e.changedTouches[0].screenX - touchStartX;
+            const dy = e.changedTouches[0].screenY - touchStartY;
+            const threshold = 30; // 最小判定滑動距離
+
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (Math.abs(dx) > threshold) {
+                    if (dx > 0 && direction.x === 0) nextDirection = { x: 1, y: 0 };
+                    else if (dx < 0 && direction.x === 0) nextDirection = { x: -1, y: 0 };
+                }
+            } else {
+                if (Math.abs(dy) > threshold) {
+                    if (dy > 0 && direction.y === 0) nextDirection = { x: 0, y: 1 };
+                    else if (dy < 0 && direction.y === 0) nextDirection = { x: 0, y: -1 };
+                }
+            }
+        }, { passive: true });
+
+        function togglePause() {
+            if (!isPlaying || isGameOver) return;
+            isPaused = !isPaused;
+            playSynthSound('click');
+
+            const menu = document.getElementById('pause-menu');
+            const btn = document.getElementById('btn-pause');
+
+            if (isPaused) {
+                menu.classList.remove('hidden');
+                btn.innerHTML = `<i class="fa-solid fa-play"></i> <span>繼續遊戲 (Space)</span>`;
+                btn.classList.replace('bg-indigo-600', 'bg-yellow-600');
+            } else {
+                menu.classList.add('hidden');
+                btn.innerHTML = `<i class="fa-solid fa-pause"></i> <span>暫停遊戲 (Space)</span>`;
+                btn.classList.replace('bg-yellow-600', 'bg-indigo-600');
+            }
+        }
+
+        function updateScoreUI() {
+            document.getElementById('score-val').innerText = score;
+            document.getElementById('length-val').innerText = snake.length;
+            document.getElementById('high-score-val').innerText = gameConfig.highscore;
+        }
+
+        function updateConfigUI() {
+            // 聲音
+            const sBtn = document.getElementById('btn-toggle-sound');
+            if (soundEnabled) {
+                sBtn.className = "px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs flex items-center gap-2";
+                sBtn.innerHTML = `<i class="fa-solid fa-volume-high"></i><span>開啟</span>`;
+            } else {
+                sBtn.className = "px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold rounded-lg text-xs flex items-center gap-2";
+                sBtn.innerHTML = `<i class="fa-solid fa-volume-xmark"></i><span>關閉</span>`;
+            }
+
+            // 輔助線
+            const gBtn = document.getElementById('btn-toggle-grid');
+            if (gameConfig.showGrid) {
+                gBtn.className = "px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs flex items-center gap-2";
+                gBtn.innerHTML = `<i class="fa-solid fa-eye"></i><span>顯示</span>`;
+            } else {
+                gBtn.className = "px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-400 font-bold rounded-lg text-xs flex items-center gap-2";
+                gBtn.innerHTML = `<i class="fa-solid fa-eye-slash"></i><span>隱藏</span>`;
+            }
+
+            // 難度選擇
+            document.getElementById('select-difficulty').value = gameConfig.difficulty;
+
+            // 外觀卡片
+            document.querySelectorAll('.skin-card').forEach(card => {
+                const sId = card.getAttribute('data-skin');
+                const btn = card.querySelector('.btn-apply-skin');
+
+                if (gameConfig.skin === sId) {
+                    card.className = "skin-card border-2 border-indigo-500 bg-slate-900/60 p-4 rounded-xl flex flex-col justify-between cursor-pointer";
+                    btn.innerText = "使用中";
+                    btn.className = "btn-apply-skin w-full mt-4 py-2 bg-indigo-600 text-white font-bold rounded-lg text-xs";
+                } else {
+                    card.className = "skin-card border-2 border-slate-800 bg-slate-900/60 p-4 rounded-xl flex flex-col justify-between cursor-pointer hover:bg-slate-900";
+                    btn.innerText = "應用外觀";
+                    btn.className = "btn-apply-skin w-full mt-4 py-2 bg-slate-800 text-slate-300 font-bold rounded-lg text-xs";
+                }
+            });
+        }
+
+        function showToast(text) {
+            const toast = document.getElementById('toast-message');
+            document.getElementById('toast-text').innerText = text;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2500);
+        }
+
+        // 按鈕監聽綁定
+        document.getElementById('btn-start').addEventListener('click', () => {
+            playSynthSound('click');
+            resetGame();
+        });
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            playSynthSound('click');
+            resetGame();
+        });
+        document.getElementById('btn-pause').addEventListener('click', togglePause);
+        document.getElementById('btn-resume').addEventListener('click', togglePause);
+
+        // 外觀介面控制
+        document.getElementById('btn-open-skins').addEventListener('click', () => {
+            playSynthSound('click');
+            document.getElementById('skins-panel').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-skins').addEventListener('click', () => {
+            playSynthSound('click');
+            document.getElementById('skins-panel').classList.add('hidden');
+        });
+
+        document.querySelectorAll('.skin-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const sId = card.getAttribute('data-skin');
+                gameConfig.skin = sId;
+                playSynthSound('click');
+                saveConfig();
+                showToast(`已成功套用新外觀！`);
+            });
+        });
+
+        // 系統設定控制
+        document.getElementById('btn-open-settings').addEventListener('click', () => {
+            playSynthSound('click');
+            document.getElementById('settings-panel').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+            playSynthSound('click');
+            document.getElementById('settings-panel').classList.add('hidden');
+        });
+
+        // 聲音開關
+        document.getElementById('btn-toggle-sound').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            playSynthSound('click');
+            updateConfigUI();
+            showToast(soundEnabled ? "音效已開啟" : "音效已靜音");
+        });
+
+        // 網格線開關
+        document.getElementById('btn-toggle-grid').addEventListener('click', () => {
+            gameConfig.showGrid = !gameConfig.showGrid;
+            playSynthSound('click');
+            saveConfig();
+            showToast(gameConfig.showGrid ? "網格輔助線已顯示" : "網格輔助線已隱藏");
+        });
+
+        // 難度切換
+        document.getElementById('select-difficulty').addEventListener('change', e => {
+            gameConfig.difficulty = e.target.value;
+            playSynthSound('click');
+            saveConfig();
+            showToast(`物理速度已切換為：${e.target.selectedOptions[0].text}`);
+            if (isPlaying && !isPaused && !isGameOver) {
+                runGameTimer(); // 即時重新計算計時器
+            }
+        });
+
+        // 重置數據
+        document.getElementById('btn-reset-data').addEventListener('click', () => {
+            if (confirm("確定要重置所有紀錄與設定嗎？此操作無法還原。")) {
+                localStorage.removeItem('neon_snake_config_v2');
+                gameConfig = {
+                    highscore: 0,
+                    skin: 'green',
+                    difficulty: 'normal',
+                    showGrid: true
+                };
+                soundEnabled = true;
+                saveConfig();
+                showToast("數據重置成功");
+                updateScoreUI();
+            }
+        });
+
+        window.onload = function() {
+            loadConfig();
+            
+            // 初始化空畫布
+            ctx.fillStyle = '#030712';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 畫出最初靜止蛇身的預覽
+            snake = [
+                { x: 10, y: 12 },
+                { x: 9, y: 12 },
+                { x: 8, y: 12 }
+            ];
+            updateScoreUI();
+            
+            // 啟動繪製渲染主循環 (即使尚未開始也會渲染静止與背景網格)
+            renderScene();
+        };
+
+    </script>
+</body>
+</html>
